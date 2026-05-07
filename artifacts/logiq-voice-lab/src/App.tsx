@@ -58,6 +58,11 @@ function LogiqStudio() {
     setMainVoice(voiceId);
     localStorage.setItem("logiq.mainVoice", voiceId);
     setShowSetup(false);
+    // stop any playing preview
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      setPreviewingVoice(null);
+    }
   };
 
   const handlePreview = async (voiceId: string, e: React.MouseEvent) => {
@@ -298,17 +303,32 @@ function LogiqStudio() {
           
           <div className="grid grid-cols-1 gap-3 mt-4">
             {MAIN_VOICES.map((v) => (
-              <div 
+              <div
                 key={v.id}
-                onClick={() => handleMainVoiceSelect(v.id)}
-                className="flex items-center justify-between p-4 rounded-xl border border-border hover:border-primary/50 hover:bg-primary/5 cursor-pointer transition-all group"
+                className="flex items-center justify-between p-4 rounded-xl border border-border hover:border-primary/30 hover:bg-primary/5 transition-all group"
               >
-                <div className="flex flex-col gap-1">
-                  <span className="font-medium group-hover:text-primary transition-colors">{v.name}</span>
+                <div className="flex flex-col gap-1 flex-1 min-w-0">
+                  <span className="font-medium">{v.name}</span>
                   <span className="text-sm text-muted-foreground">{v.desc}</span>
                 </div>
-                <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center group-hover:bg-primary/20 text-muted-foreground group-hover:text-primary transition-colors">
-                  <Play className="w-4 h-4 ml-0.5" />
+                <div className="flex items-center gap-2 shrink-0 ml-4">
+                  <button
+                    onClick={(e) => handlePreview(v.id, e)}
+                    data-testid={`preview-voice-${v.id}`}
+                    title="Preview voice"
+                    className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center hover:bg-primary/20 text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    {previewingVoice === v.id
+                      ? <SquareSquare className="w-4 h-4" />
+                      : <Volume2 className="w-4 h-4" />}
+                  </button>
+                  <button
+                    onClick={() => handleMainVoiceSelect(v.id)}
+                    data-testid={`select-voice-${v.id}`}
+                    className="px-4 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-sm font-medium border border-primary/20 hover:border-primary/40 transition-all"
+                  >
+                    Select
+                  </button>
                 </div>
               </div>
             ))}
