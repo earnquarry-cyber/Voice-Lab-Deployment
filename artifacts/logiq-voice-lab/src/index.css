@@ -14,11 +14,9 @@
 
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
-  --color-card-border: hsl(var(--card-border));
 
   --color-popover: hsl(var(--popover));
   --color-popover-foreground: hsl(var(--popover-foreground));
-  --color-popover-border: hsl(var(--popover-border));
 
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
@@ -35,6 +33,9 @@
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
 
+  --color-surface: hsl(var(--surface));
+  --color-surface-border: hsl(var(--surface-border));
+
   --font-sans: 'Inter', sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: 'Space Mono', monospace;
@@ -45,22 +46,58 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-:root, .dark {
-  /* Deep near-black background */
+/* ── Light theme (default) ── */
+:root {
+  --background: 240 20% 97%;
+  --foreground: 240 15% 10%;
+
+  --border: 240 10% 88%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 240 15% 10%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 15% 10%;
+
+  /* Violet primary */
+  --primary: 258 90% 60%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 240 10% 93%;
+  --secondary-foreground: 240 15% 20%;
+
+  --muted: 240 10% 93%;
+  --muted-foreground: 240 8% 46%;
+
+  --accent: 258 90% 60%;
+  --accent-foreground: 0 0% 100%;
+
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+
+  --input: 240 10% 92%;
+  --ring: 258 90% 60%;
+
+  /* Surface = slightly elevated card layer */
+  --surface: 240 15% 94%;
+  --surface-border: 240 10% 86%;
+
+  --radius: 0.75rem;
+}
+
+/* ── Dark theme ── */
+.dark {
   --background: 240 20% 5%;
   --foreground: 240 5% 96%;
 
   --border: 240 10% 15%;
-  
+
   --card: 240 15% 8%;
   --card-foreground: 240 5% 96%;
-  --card-border: 240 10% 18%;
 
   --popover: 240 15% 8%;
   --popover-foreground: 240 5% 96%;
-  --popover-border: 240 10% 18%;
 
-  /* Deep violet primary */
   --primary: 258 90% 66%;
   --primary-foreground: 0 0% 100%;
 
@@ -68,37 +105,38 @@
   --secondary-foreground: 240 5% 96%;
 
   --muted: 240 10% 14%;
-  --muted-foreground: 240 5% 65%;
+  --muted-foreground: 240 5% 55%;
 
   --accent: 258 90% 66%;
   --accent-foreground: 0 0% 100%;
 
   --destructive: 0 84% 60%;
-  --destructive-foreground: 210 40% 98%;
+  --destructive-foreground: 0 0% 100%;
 
   --input: 240 10% 15%;
   --ring: 258 90% 66%;
 
-  --radius: 0.75rem;
+  --surface: 240 15% 10%;
+  --surface-border: 240 10% 16%;
 }
 
 html {
+  color-scheme: light;
+}
+html.dark {
   color-scheme: dark;
 }
 
 @layer base {
-  * {
-    @apply border-border;
-  }
+  * { @apply border-border; }
   body {
-    @apply font-sans antialiased bg-background text-foreground selection:bg-primary/30 selection:text-primary;
+    @apply font-sans antialiased bg-background text-foreground selection:bg-primary/20 selection:text-primary;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
 }
 
 @layer utilities {
-  input[type="search"]::-webkit-search-cancel-button {
-    @apply hidden;
-  }
+  input[type="search"]::-webkit-search-cancel-button { @apply hidden; }
   [contenteditable][data-placeholder]:empty::before {
     content: attr(data-placeholder);
     color: hsl(var(--muted-foreground));
