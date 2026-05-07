@@ -3,17 +3,19 @@ import { synthesizeSpeech } from "../lib/edge-tts";
 import { GenerateTtsBody, GeneratePreviewBody } from "@workspace/api-zod";
 
 const VALID_VOICES = new Set([
-  "en-US-GuyNeural",
-  "en-US-AndrewMultilingualNeural",
+  // Main voices
   "en-GB-RyanNeural",
-  "en-US-BrianNeural",
-  "en-US-EricNeural",
-  "en-US-DavisNeural",
+  "en-US-ChristopherNeural",
+  "en-IE-ConnorNeural",
+  // Lab voices
   "en-GB-ThomasNeural",
+  "en-US-GuyNeural",
+  "en-AU-WilliamNeural",
+  "en-US-EricNeural",
 ]);
 
 const PREVIEW_TEXT =
-  "Welcome to LogiQ Voice Lab. This is a preview of how your narration will sound using this voice.";
+  "In the year 1453, the fall of Constantinople marked the end of the Byzantine Empire — and the dawn of a new age that would reshape the entire world.";
 
 const router: IRouter = Router();
 

@@ -8,19 +8,19 @@ import { format } from "date-fns";
 
 const queryClient = new QueryClient();
 
-// Main Voices
+// Main Voices — curated for history channel narration
 const MAIN_VOICES = [
-  { id: "en-US-GuyNeural", name: "Guy", desc: "US English — Clear, authoritative documentary voice" },
-  { id: "en-US-AndrewMultilingualNeural", name: "Andrew", desc: "Multilingual — Warm, cinematic storyteller" },
-  { id: "en-GB-RyanNeural", name: "Ryan", desc: "British English — Crisp, broadcast-quality narrator" },
+  { id: "en-GB-RyanNeural", name: "Ryan", desc: "British English — The quintessential documentary narrator. Authoritative, cinematic, and precise." },
+  { id: "en-US-ChristopherNeural", name: "Christopher", desc: "US English — Deep, commanding presence. Built for serious historical storytelling." },
+  { id: "en-IE-ConnorNeural", name: "Connor", desc: "Irish English — Warm epic gravitas. Exceptional for ancient and medieval history content." },
 ];
 
-// Lab Voices
+// Lab Voices — additional history-channel-grade voices to explore
 const LAB_VOICES = [
-  { id: "en-US-BrianNeural", name: "Brian", desc: "US English — Deep and commanding" },
-  { id: "en-US-EricNeural", name: "Eric", desc: "US English — Confident and expressive" },
-  { id: "en-US-DavisNeural", name: "Davis", desc: "US English — Smooth and professional" },
-  { id: "en-GB-ThomasNeural", name: "Thomas", desc: "British English — Refined and authoritative" },
+  { id: "en-GB-ThomasNeural", name: "Thomas", desc: "British English — Refined and measured. Strong for political and military history." },
+  { id: "en-US-GuyNeural", name: "Guy", desc: "US English — Classic American documentary narrator. Clean and authoritative." },
+  { id: "en-AU-WilliamNeural", name: "William", desc: "Australian English — Bold and unhurried. Works well for epic and world history." },
+  { id: "en-US-EricNeural", name: "Eric", desc: "US English — Confident and engaging. Great for modern and contemporary history." },
 ];
 
 type Mode = "main" | "lab";
