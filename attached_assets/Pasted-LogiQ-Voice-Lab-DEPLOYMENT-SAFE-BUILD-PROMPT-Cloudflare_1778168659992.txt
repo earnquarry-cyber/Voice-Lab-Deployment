@@ -1,0 +1,440 @@
+LogiQ Voice Lab — DEPLOYMENT-SAFE BUILD PROMPT (Cloudflare Workers Compatible)
+
+Build a private web app called “LogiQ Voice Lab”, a lightweight AI narration studio for generating MP3 voiceovers from pasted text using free Microsoft Edge neural voices.
+
+The app must be fully compatible with:
+
+TanStack Start (React + TypeScript)
+
+Cloudflare Workers runtime
+
+Bun package manager
+
+Edge deployment (NO Node-only runtime assumptions)
+
+
+This app is for personal use only.
+
+
+---
+
+🚨 MOST IMPORTANT ENGINEERING RULE
+
+The app MUST be fully deployment-safe on Cloudflare Workers.
+
+DO NOT use:
+
+child_process
+
+fs filesystem APIs
+
+Node streams
+
+TCP sockets
+
+Node-only WebSocket packages
+
+Python
+
+Flask
+
+Express
+
+Node-only TTS libraries that require server runtime access
+
+
+Everything must work inside the Cloudflare Workers runtime.
+
+
+---
+
+✅ TTS ENGINE (SAFE IMPLEMENTATION)
+
+Implement Microsoft Edge neural TTS using:
+
+native Web WebSocket API
+
+Worker-compatible fetch APIs
+
+Worker-safe streaming
+
+
+Do NOT depend on:
+
+msedge-tts
+
+native binaries
+
+local audio files
+
+
+If necessary, implement a lightweight direct Edge TTS WebSocket wrapper manually inside the project using browser-compatible APIs only.
+
+The TTS layer must:
+
+generate MP3 audio
+
+support long narration scripts
+
+work reliably in Cloudflare deployment
+
+return streamed audio responses
+
+
+
+---
+
+🧠 VOICE SYSTEM
+
+🎬 MAIN VOICE MODE
+
+One locked narration voice for LogiQ History videos.
+
+First launch:
+
+show setup modal with 3 cinematic male voice options:
+
+en-US-GuyNeural
+
+en-US-AndrewMultilingualNeural
+
+en-GB-RyanNeural
+
+
+
+User selects one voice permanently.
+
+Persist using:
+
+localStorage.setItem("logiq.mainVoice", voiceId)
+
+Main Voice mode always uses this locked voice.
+
+Include:
+
+small “Change Main Voice” settings link
+
+intentionally low prominence
+
+
+
+---
+
+🧪 VOICE LAB MODE
+
+4 optional test voices:
+
+en-US-BrianNeural
+
+en-US-EricNeural
+
+en-US-DavisNeural
+
+en-GB-ThomasNeural
+
+
+Each voice card includes:
+
+name
+
+description
+
+preview button
+
+
+Preview must generate audio dynamically from backend using short canned sample text.
+
+
+---
+
+🖥️ FRONTEND REQUIREMENTS
+
+Single-page layout.
+
+Sections:
+
+1. Header
+
+
+2. Mode selector tabs
+
+
+3. Voice panel
+
+
+4. Script textarea
+
+
+5. Stats row
+
+
+6. Generate button
+
+
+7. Audio player
+
+
+8. Download button
+
+
+
+
+---
+
+🎨 UI RULES
+
+Dark theme only:
+
+near-black background
+
+soft white text
+
+cyan/slate accent
+
+
+Design goals:
+
+cinematic
+
+minimal
+
+fast
+
+mobile responsive
+
+
+DO NOT add:
+
+dashboards
+
+analytics
+
+side menus
+
+social features
+
+notifications spam
+
+unnecessary settings
+
+
+
+---
+
+🧾 SCRIPT INPUT
+
+Textarea requirements:
+
+visually unlimited size
+
+auto-grow height
+
+smooth typing performance
+
+support long scripts safely
+
+
+Live stats:
+
+word count
+
+estimated read time
+
+formula:
+
+
+
+words / 150 WPM
+
+
+---
+
+⚙️ API ROUTES
+
+POST /api/tts
+
+Input:
+
+{
+  "text": "string",
+  "voice": "string"
+}
+
+Validation:
+
+Use Zod
+
+1–20,000 character limit
+
+reject invalid voices
+
+sanitize input
+
+
+Output:
+
+streamed MP3 audio
+
+audio/mpeg
+
+
+Error response:
+
+{
+  "error": "Readable message"
+}
+
+
+---
+
+POST /api/preview
+
+Input:
+
+{
+  "voice": "string"
+}
+
+Returns:
+
+short preview MP3
+
+
+
+---
+
+🔥 DEPLOYMENT SAFETY RULES
+
+The system MUST:
+
+✅ Build without runtime incompatibility
+✅ Deploy directly to Cloudflare Workers
+✅ Avoid Node runtime assumptions
+✅ Avoid filesystem writes
+✅ Avoid temp file generation
+✅ Stream audio directly from memory
+✅ Handle long scripts without crashing
+✅ Return proper HTTP errors
+✅ Gracefully handle failed TTS requests
+
+
+---
+
+⚡ PERFORMANCE RULES
+
+Lazy-load audio player only after generation
+
+Prevent duplicate Generate clicks during processing
+
+Abort previous request if user generates again
+
+Use streaming response to reduce memory pressure
+
+Avoid UI freezing on long scripts
+
+
+
+---
+
+🎧 AUDIO FLOW
+
+Generate button flow:
+
+1. Validate text
+
+
+2. Show loading waveform animation
+
+
+3. Send request to /api/tts
+
+
+4. Receive streamed MP3
+
+
+5. Create object URL
+
+
+6. Auto-play audio
+
+
+7. Enable download button
+
+
+
+Download filename:
+
+logiq-voice-YYYYMMDD-HHMM.mp3
+
+
+---
+
+💾 LOCAL STORAGE ONLY
+
+Allowed:
+
+main voice preference
+
+last used mode
+
+
+Do NOT store:
+
+generated scripts
+
+audio history
+
+accounts
+
+
+
+---
+
+🚫 EXCLUDED FEATURES
+
+Do NOT implement:
+
+authentication
+
+database
+
+cloud storage
+
+uploads
+
+AI rewriting
+
+analytics
+
+sharing
+
+collaboration
+
+comments
+
+teams
+
+subscriptions
+
+
+
+---
+
+🧠 PRODUCT GOAL
+
+The app should feel like:
+
+a focused personal narration studio
+
+optimized for YouTube history voiceover production
+
+extremely fast and distraction-free
+
+
+The priority is:
+
+> stability → speed → clean workflow
+
+
+
+NOT feature overload.
