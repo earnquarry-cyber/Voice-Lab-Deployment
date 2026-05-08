@@ -214,7 +214,8 @@ function LogiqStudio() {
         body: JSON.stringify({ voice: voiceId }),
       });
       if (!res.ok) throw new Error("Preview failed");
-      const url = URL.createObjectURL(await res.blob());
+      const arrayBuffer = await res.arrayBuffer();
+      const url = URL.createObjectURL(new Blob([arrayBuffer], { type: "audio/mpeg" }));
       previewAudioRef.current?.pause();
       const audio = new Audio(url);
       previewAudioRef.current = audio;
@@ -244,7 +245,9 @@ function LogiqStudio() {
         const err = await res.json().catch(() => ({ error: "Generation failed" }));
         throw new Error(err.error || "Generation failed");
       }
-      const url = URL.createObjectURL(await res.blob());
+      const arrayBuffer = await res.arrayBuffer();
+      const mp3Blob = new Blob([arrayBuffer], { type: "audio/mpeg" });
+      const url = URL.createObjectURL(mp3Blob);
       setAudioUrl(url);
       setTimeout(() => audioRef.current?.play().catch(() => {}), 100);
       return true;
