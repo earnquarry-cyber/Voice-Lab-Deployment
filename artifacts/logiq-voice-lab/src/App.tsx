@@ -5,9 +5,12 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   Mic2, Play, Download, Volume2, SquareSquare,
   RefreshCw, AudioLines, Sparkles, CheckCircle2, Sun, Moon,
+  Pause, Clock, FileText, Activity
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { format } from "date-fns";
+import { motion, AnimatePresence } from "framer-motion";
+import { Slider } from "@/components/ui/slider";
 
 const queryClient = new QueryClient();
 
@@ -33,6 +36,18 @@ function formatReadTime(wordCount: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
   return secs > 0 ? `~${mins}m ${secs}s` : `~${mins}m`;
+}
+
+function formatAudioTime(seconds: number): string {
+  if (isNaN(seconds) || !isFinite(seconds)) return "0:00";
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+function getBadgeLabel(id: string): string {
+  const parts = id.split("-");
+  return parts.length >= 2 ? `${parts[0].toUpperCase()}-${parts[1].toUpperCase()}` : "VOICE";
 }
 
 function WaveformBars() {
@@ -98,9 +113,58 @@ function LogiqStudio() {
   const generateAbortController = useRef<AbortController | null>(null);
   const audioRef               = useRef<HTMLAudioElement | null>(null);
 
+  // Audio player state
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+
   const elapsed = useElapsedTimer(isGenerating);
 
   useEffect(() => { localStorage.setItem("logiq.lastMode", mode); }, [mode]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const onTimeUpdate = () => setCurrentTime(audio.currentTime);
+    const onDurationChange = () => setDuration(audio.duration);
+    const onPlay = () => setIsPlaying(true);
+    const onPause = () => setIsPlaying(false);
+    const onEnded = () => setIsPlaying(false);
+
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("durationchange", onDurationChange);
+    audio.addEventListener("loadedmetadata", onDurationChange);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("ended", onEnded);
+
+    return () => {
+      audio.removeEventListener("timeupdate", onTimeUpdate);
+      audio.removeEventListener("durationchange", onDurationChange);
+      audio.removeEventListener("loadedmetadata", onDurationChange);
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("ended", onEnded);
+    };
+  }, [audioUrl]);
+
+  const togglePlayPause = () => {
+    if (audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.pause();
+      } else {
+        audioRef.current.play();
+      }
+    }
+  };
+
+  const handleSeek = (values: number[]) => {
+    if (audioRef.current && values[0] !== undefined) {
+      audioRef.current.currentTime = values[0];
+      setCurrentTime(values[0]);
+    }
+  };
 
   const wordCount = useMemo(() => {
     const t = script.trim();
@@ -156,6 +220,8 @@ function LogiqStudio() {
     setIsGenerating(true);
     setAudioUrl(null);
     setGenerationError(null);
+    setCurrentTime(0);
+    setDuration(0);
 
     try {
       const res = await fetch("/api/tts", {
@@ -186,23 +252,25 @@ function LogiqStudio() {
     : LAB_VOICES.find(v => v.id === labVoice)?.name;
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col items-center pt-14 pb-24 px-4 sm:px-6 relative overflow-hidden selection:bg-primary/20">
+    <div className="min-h-screen bg-background text-foreground flex flex-col items-center pt-10 pb-32 px-4 sm:px-6 relative overflow-hidden selection:bg-primary/20 selection:text-primary">
+      <div className="bg-grain" />
 
       {/* Background glow — visible in dark mode only */}
-      <div className="dark:block hidden absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/5 blur-[120px] rounded-full pointer-events-none" />
+      <div className="dark:block hidden absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-[#8B5CF6] blur-[150px] rounded-full pointer-events-none opacity-[0.04]" />
+      <div className="dark:block hidden absolute bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-[#6D28D9] blur-[150px] rounded-full pointer-events-none opacity-[0.04]" />
 
-      <div className="w-full max-w-3xl flex flex-col gap-8 relative z-10">
+      <div className="w-full max-w-4xl flex flex-col gap-10 relative z-10">
 
         {/* ── Header ── */}
         <header className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center shadow-sm relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-transparent" />
-              <Mic2 className="w-4 h-4 text-primary relative z-10" />
+          <div className="flex items-center gap-4 group cursor-default">
+            <div className="w-12 h-12 rounded-2xl bg-card border border-border flex items-center justify-center shadow-sm relative overflow-hidden group-hover:shadow-md transition-all">
+              <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent" />
+              <Mic2 className="w-6 h-6 text-primary relative z-10 group-hover:scale-110 transition-transform duration-500" />
             </div>
             <div>
-              <h1 className="text-base font-semibold tracking-tight leading-none">LogiQ Voice Lab</h1>
-              <p className="text-[11px] text-muted-foreground mt-0.5 uppercase tracking-widest">History Channel Studio</p>
+              <h1 className="text-xl font-bold tracking-tight text-foreground font-serif italic">LogiQ Voice Lab</h1>
+              <p className="text-[11px] font-mono text-muted-foreground mt-0.5 uppercase tracking-widest">Narration Studio</p>
             </div>
           </div>
 
@@ -210,119 +278,174 @@ function LogiqStudio() {
           <button
             onClick={toggleTheme}
             aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-            className="w-9 h-9 rounded-xl flex items-center justify-center border border-border bg-card hover:bg-secondary transition-colors text-muted-foreground hover:text-foreground shadow-sm"
+            className="relative w-14 h-8 rounded-full border border-border bg-card hover:bg-secondary transition-colors text-muted-foreground hover:text-foreground shadow-sm flex items-center px-1"
           >
-            {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            <motion.div
+              initial={false}
+              animate={{
+                x: dark ? 24 : 0,
+                rotate: dark ? 360 : 0
+              }}
+              transition={{ type: "spring", stiffness: 300, damping: 25 }}
+              className="w-6 h-6 rounded-full bg-background border border-border shadow-sm flex items-center justify-center"
+            >
+              {dark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
+            </motion.div>
           </button>
         </header>
 
         {/* ── Main Work Area ── */}
-        <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col gap-7">
+        <div className="bg-card/50 backdrop-blur-xl border border-border rounded-[2rem] p-6 sm:p-10 shadow-sm flex flex-col gap-10 relative overflow-hidden">
 
           {/* Mode Tabs */}
-          <div className="flex bg-surface p-1 rounded-xl w-fit border border-[hsl(var(--surface-border))] gap-1">
+          <div className="flex bg-surface p-1.5 rounded-2xl w-fit border border-[hsl(var(--surface-border))] gap-1 relative z-10 shadow-sm">
             {(["main", "lab"] as Mode[]).map(m => (
               <button
                 key={m}
                 data-testid={`tab-${m}`}
                 onClick={() => setMode(m)}
-                className={`px-5 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${
-                  mode === m
-                    ? "bg-card text-foreground shadow-sm border border-border"
-                    : "text-muted-foreground hover:text-foreground"
+                className={`relative px-8 py-2.5 text-sm font-semibold rounded-xl transition-all duration-300 ${
+                  mode === m ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {m === "main" ? "Main Voice" : "Voice Lab"}
+                {mode === m && (
+                  <motion.div
+                    layoutId="activeTab"
+                    className="absolute inset-0 bg-card rounded-xl border border-border shadow-sm"
+                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                  />
+                )}
+                <span className="relative z-10 tracking-wide">{m === "main" ? "Main Voice" : "Voice Lab"}</span>
               </button>
             ))}
           </div>
 
           {/* Voice Panel */}
-          <div className="flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-2 duration-400">
-
-            {mode === "main" && mainVoice && (
-              <div className="border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative overflow-hidden group hover:border-primary/30 transition-colors">
-                <div className="absolute top-0 left-0 w-[3px] h-full bg-primary rounded-l-2xl" />
-                <div className="pl-4 flex flex-col gap-1.5 z-10">
-                  <span className="text-[10px] font-bold text-primary uppercase tracking-widest flex items-center gap-1.5">
-                    <Sparkles className="w-3 h-3" /> Locked Narrator
-                  </span>
-                  <h3 className="text-lg font-semibold tracking-tight">{MAIN_VOICES.find(v => v.id === mainVoice)?.name}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed max-w-md">{MAIN_VOICES.find(v => v.id === mainVoice)?.desc}</p>
-                </div>
-                <button
-                  data-testid="change-voice-btn"
-                  onClick={() => setShowSetup(true)}
-                  className="shrink-0 text-sm font-medium text-muted-foreground hover:text-foreground transition-all flex items-center justify-center gap-2 bg-secondary hover:bg-secondary/80 px-4 py-2.5 rounded-xl border border-border w-full sm:w-auto z-10"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Change Voice
-                </button>
-              </div>
-            )}
-
-            {mode === "main" && !mainVoice && (
-              <button
-                onClick={() => setShowSetup(true)}
-                className="border border-dashed border-border rounded-2xl p-8 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all text-sm font-medium"
+          <div className="relative min-h-[120px]">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={mode}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.3 }}
+                className="absolute inset-0"
               >
-                Click to choose your main narrator voice
-              </button>
-            )}
+                {mode === "main" && mainVoice && (
+                  <div className="border border-border bg-card rounded-[1.5rem] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6 relative overflow-hidden group hover:border-primary/40 transition-colors shadow-sm">
+                    <div className="absolute top-0 left-0 w-[4px] h-full bg-gradient-to-b from-primary to-accent" />
+                    <div className="pl-6 flex flex-col gap-2 z-10">
+                      <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-widest flex items-center gap-2">
+                        <motion.span
+                          animate={{ opacity: [1, 0.5, 1] }}
+                          transition={{ duration: 2, repeat: Infinity }}
+                          className="w-1.5 h-1.5 rounded-full bg-primary"
+                        />
+                        Locked Narrator
+                      </span>
+                      <h3 className="text-3xl font-serif italic text-foreground tracking-tight">{MAIN_VOICES.find(v => v.id === mainVoice)?.name}</h3>
+                      <p className="text-sm text-muted-foreground leading-relaxed max-w-lg">{MAIN_VOICES.find(v => v.id === mainVoice)?.desc}</p>
+                    </div>
+                    <button
+                      data-testid="change-voice-btn"
+                      onClick={() => setShowSetup(true)}
+                      className="shrink-0 text-sm font-semibold text-muted-foreground hover:text-foreground transition-all flex items-center justify-center gap-2.5 bg-secondary hover:bg-secondary/80 px-6 py-3 rounded-xl border border-border w-full sm:w-auto z-10"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      Switch
+                    </button>
+                  </div>
+                )}
 
-            {mode === "lab" && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {LAB_VOICES.map(v => (
-                  <div
-                    key={v.id}
-                    data-testid={`voice-card-${v.id}`}
-                    onClick={() => setLabVoice(v.id)}
-                    className={`relative p-4 rounded-2xl border transition-all duration-200 cursor-pointer overflow-hidden group ${
-                      labVoice === v.id
-                        ? "bg-primary/5 border-primary/40 shadow-[0_0_0_3px_hsl(var(--primary)/0.08)]"
-                        : "bg-background border-border hover:border-border/60 hover:bg-secondary/30"
-                    }`}
+                {mode === "main" && !mainVoice && (
+                  <button
+                    onClick={() => setShowSetup(true)}
+                    className="w-full h-full min-h-[140px] border border-dashed border-border rounded-[1.5rem] p-8 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all text-sm font-medium flex flex-col items-center justify-center gap-3 hover:bg-secondary/20"
                   >
-                    <div className="flex justify-between items-start mb-2">
-                      <div className="flex items-center gap-2">
-                        <h3 className={`font-semibold text-sm ${labVoice === v.id ? "text-primary" : "text-foreground"}`}>{v.name}</h3>
-                        {labVoice === v.id && <CheckCircle2 className="w-3.5 h-3.5 text-primary" />}
-                      </div>
-                      <button
-                        data-testid={`preview-lab-${v.id}`}
-                        onClick={e => handlePreview(v.id, e)}
-                        className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
-                          previewingVoice === v.id
-                            ? "bg-primary text-primary-foreground shadow-[0_0_12px_hsl(var(--primary)/0.4)]"
-                            : "bg-secondary text-muted-foreground hover:bg-primary/10 hover:text-primary border border-border"
+                    <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
+                      <Mic2 className="w-5 h-5 opacity-50" />
+                    </div>
+                    <span>Click to choose your main narrator voice</span>
+                  </button>
+                )}
+
+                {mode === "lab" && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {LAB_VOICES.map((v, i) => (
+                      <motion.div
+                        key={v.id}
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: i * 0.05, type: "spring", stiffness: 300, damping: 25 }}
+                        data-testid={`voice-card-${v.id}`}
+                        onClick={() => setLabVoice(v.id)}
+                        className={`relative p-5 rounded-2xl border transition-all duration-300 cursor-pointer group ${
+                          labVoice === v.id
+                            ? "bg-gradient-to-br from-primary/5 to-transparent border-primary/50 shadow-[0_0_0_1px_hsl(var(--primary)/0.3)]"
+                            : "bg-card border-border hover:border-primary/30 hover:shadow-sm"
                         }`}
                       >
-                        {previewingVoice === v.id ? <SquareSquare className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed">{v.desc}</p>
+                        <div className="flex justify-between items-start mb-3">
+                          <div className="flex flex-col gap-1.5">
+                            <div className="flex items-center gap-2.5">
+                              <h3 className={`font-serif text-2xl italic tracking-tight ${labVoice === v.id ? "text-primary" : "text-foreground"}`}>
+                                {v.name}
+                              </h3>
+                              {labVoice === v.id && (
+                                <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}>
+                                  <CheckCircle2 className="w-4 h-4 text-primary" />
+                                </motion.div>
+                              )}
+                            </div>
+                            <span className="text-[10px] font-mono font-bold bg-secondary text-muted-foreground px-2 py-0.5 rounded-md w-fit">
+                              {getBadgeLabel(v.id)}
+                            </span>
+                          </div>
+                          <button
+                            data-testid={`preview-lab-${v.id}`}
+                            onClick={e => handlePreview(v.id, e)}
+                            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 group-hover:scale-105 ${
+                              previewingVoice === v.id
+                                ? "bg-primary text-primary-foreground shadow-[0_0_20px_hsl(var(--primary)/0.5)]"
+                                : "bg-secondary text-foreground hover:bg-primary hover:text-primary-foreground border border-border hover:border-primary"
+                            }`}
+                          >
+                            {previewingVoice === v.id ? <SquareSquare className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+                          </button>
+                        </div>
+                        <p className="text-sm text-muted-foreground leading-relaxed mt-2">{v.desc}</p>
+                      </motion.div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
 
           {/* Script Area */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between px-0.5">
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Script</label>
-              <div className="flex items-center gap-2.5 text-xs text-muted-foreground font-mono">
-                <span className="flex items-center gap-1" data-testid="word-count">
-                  <AudioLines className="w-3 h-3 opacity-50" />
-                  {wordCount.toLocaleString()} {wordCount === 1 ? "word" : "words"}
-                </span>
+          <div className="flex flex-col gap-4 mt-4 sm:mt-0 relative z-10">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
+              <label className="text-xs font-mono font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                <FileText className="w-3.5 h-3.5" />
+                Script Content
+              </label>
+              
+              <div className="flex items-center gap-3">
                 {wordCount > 0 && (
-                  <>
-                    <span className="opacity-30">·</span>
-                    <span data-testid="char-count">{charCount.toLocaleString()} ch</span>
-                    <span className="opacity-30">·</span>
-                    <span data-testid="read-time" className="text-primary font-semibold">{readTime}</span>
-                  </>
+                  <div className="flex gap-2">
+                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary border border-border text-xs font-mono font-medium" data-testid="word-count">
+                      <AudioLines className="w-3 h-3 text-muted-foreground" />
+                      <span>{wordCount.toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary border border-border text-xs font-mono font-medium" data-testid="char-count">
+                      <Activity className="w-3 h-3 text-muted-foreground" />
+                      <span>{charCount.toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-mono font-bold" data-testid="read-time">
+                      <Clock className="w-3 h-3" />
+                      <span>{readTime}</span>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
@@ -333,124 +456,188 @@ function LogiqStudio() {
                 value={script}
                 onChange={e => setScript(e.target.value)}
                 placeholder="Paste your historical narrative here..."
-                className="w-full min-h-[280px] bg-background border border-border rounded-2xl p-5 text-base leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all placeholder:text-muted-foreground/40 font-serif shadow-sm"
+                className="w-full min-h-[320px] bg-card border border-border rounded-[1.5rem] p-8 text-lg leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all placeholder:text-muted-foreground/40 shadow-sm"
                 style={{ fieldSizing: "content" } as React.CSSProperties}
               />
-              <div className="absolute inset-0 -z-10 rounded-2xl bg-primary/5 opacity-0 group-focus-within:opacity-100 blur-2xl transition-opacity duration-700 pointer-events-none" />
+              <div className="absolute inset-0 -z-10 rounded-[1.5rem] bg-primary/10 opacity-0 group-focus-within:opacity-100 blur-2xl transition-opacity duration-700 pointer-events-none" />
             </div>
           </div>
 
           {/* Generate Button */}
-          <div className="flex flex-col gap-3">
-            <button
+          <div className="flex flex-col gap-3 relative z-10 mt-2">
+            <motion.button
+              whileHover={!isGenerating && script.trim() && (mode === "lab" || mainVoice) ? { scale: 1.01 } : {}}
+              whileTap={!isGenerating && script.trim() && (mode === "lab" || mainVoice) ? { scale: 0.98 } : {}}
               data-testid="generate-btn"
               onClick={handleGenerate}
               disabled={isGenerating || !script.trim() || (mode === "main" && !mainVoice)}
-              className="relative w-full h-14 rounded-2xl flex items-center justify-center gap-3 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed overflow-hidden group shadow-[0_4px_24px_hsl(var(--primary)/0.25)] hover:shadow-[0_4px_32px_hsl(var(--primary)/0.4)] disabled:shadow-none active:scale-[0.99]"
+              className="relative w-full h-16 rounded-2xl flex items-center justify-center gap-3 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed overflow-hidden group shadow-[0_8px_30px_hsl(var(--primary)/0.2)] hover:shadow-[0_8px_40px_hsl(var(--primary)/0.4)] disabled:shadow-none"
             >
-              <div className="absolute inset-0 bg-gradient-to-r from-primary to-primary/85 transition-opacity duration-200" />
-              <div className="relative z-10 flex items-center gap-3 w-full px-6 text-primary-foreground font-semibold">
-                {isGenerating ? (
-                  <>
-                    <WaveformBars />
-                    <span>Synthesizing Voiceover...</span>
-                    <span className="ml-auto font-mono bg-black/20 px-2.5 py-1 rounded-lg text-sm border border-white/10">{elapsed}s</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>Generate Audio</span>
-                    {activeVoiceName && (
-                      <span className="ml-auto text-sm font-normal bg-black/15 px-3 py-1 rounded-lg border border-white/10 opacity-90">
-                        {activeVoiceName}
-                      </span>
-                    )}
-                  </>
-                )}
+              <div className="absolute inset-0 bg-gradient-to-r from-primary to-accent transition-opacity duration-300" />
+              
+              {!isGenerating && !(!script.trim() || (mode === "main" && !mainVoice)) && (
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-shimmer" />
+              )}
+              
+              <div className="relative z-10 flex items-center gap-3 w-full px-8 text-primary-foreground font-semibold text-lg tracking-wide">
+                <AnimatePresence mode="popLayout">
+                  {isGenerating ? (
+                    <motion.div
+                      key="generating"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className="flex items-center w-full"
+                    >
+                      <WaveformBars />
+                      <span className="ml-4 font-serif italic text-xl">Synthesizing...</span>
+                      <span className="ml-auto font-mono bg-black/20 px-3 py-1 rounded-lg text-sm border border-white/10 tracking-widest">{elapsed}s</span>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="idle"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className="flex items-center justify-center w-full gap-3"
+                    >
+                      <Sparkles className="w-5 h-5 fill-current opacity-80" />
+                      <span className="font-serif italic text-2xl mt-0.5">Generate Audio</span>
+                      {activeVoiceName && (
+                        <span className="ml-auto text-xs font-mono font-bold bg-black/15 px-3 py-1.5 rounded-lg border border-white/10 opacity-90 uppercase tracking-widest">
+                          {activeVoiceName}
+                        </span>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
-            </button>
+            </motion.button>
 
             {generationError && (
-              <p className="text-sm text-destructive text-center px-4 bg-destructive/10 py-2 rounded-lg border border-destructive/20" data-testid="generation-error">
+              <motion.p
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                className="text-sm text-destructive text-center px-4 bg-destructive/10 py-3 rounded-xl border border-destructive/20 font-medium"
+                data-testid="generation-error"
+              >
                 {generationError}
-              </p>
+              </motion.p>
             )}
           </div>
         </div>
 
         {/* ── Audio Result Panel ── */}
-        {audioUrl && (
-          <div
-            data-testid="audio-player"
-            className="bg-card border border-primary/20 p-5 rounded-3xl flex flex-col sm:flex-row sm:items-center gap-5 shadow-[0_4px_24px_hsl(var(--primary)/0.08)] animate-in slide-in-from-bottom-4 fade-in duration-500"
-          >
-            <div className="flex-1 flex flex-col gap-2.5">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse shrink-0" />
-                <span className="text-sm font-medium">Ready</span>
-                {activeVoiceName && (
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium ml-1">
-                    {activeVoiceName}
-                  </span>
-                )}
-              </div>
-              <audio ref={audioRef} src={audioUrl} controls className="w-full h-10 rounded-xl" />
-            </div>
-            <a
-              href={audioUrl}
-              download={`logiq-voice-${format(new Date(), "yyyyMMdd-HHmm")}.mp3`}
-              data-testid="download-btn"
-              className="shrink-0 flex items-center justify-center gap-2 bg-foreground text-background hover:opacity-90 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all w-full sm:w-auto"
+        <AnimatePresence>
+          {audioUrl && (
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 20 }}
+              transition={{ type: "spring", stiffness: 300, damping: 25 }}
+              data-testid="audio-player"
+              className="bg-card border-2 border-primary/20 p-6 rounded-[2rem] flex flex-col gap-6 shadow-[0_12px_40px_hsl(var(--primary)/0.15)] relative z-20"
             >
-              <Download className="w-4 h-4" />
-              Download MP3
-            </a>
-          </div>
-        )}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="relative flex h-3 w-3">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
+                  </span>
+                  <span className="text-sm font-bold uppercase tracking-widest text-primary">Master Render Ready</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={audioUrl}
+                    download={`logiq-voice-${format(new Date(), "yyyyMMdd-HHmm")}.mp3`}
+                    data-testid="download-btn"
+                    className="flex items-center justify-center gap-2 bg-foreground text-background hover:bg-foreground/90 px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-sm group"
+                  >
+                    <Download className="w-4 h-4 group-hover:-translate-y-0.5 transition-transform" />
+                    Download MP3
+                  </a>
+                </div>
+              </div>
+
+              {/* Custom Player */}
+              <div className="flex items-center gap-4 bg-surface border border-surface-border p-4 rounded-2xl">
+                <button
+                  onClick={togglePlayPause}
+                  className="w-12 h-12 shrink-0 rounded-full bg-primary text-primary-foreground flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-md"
+                >
+                  {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current ml-1" />}
+                </button>
+                
+                <div className="flex-1 flex flex-col gap-2">
+                  <Slider
+                    value={[currentTime]}
+                    max={duration || 100}
+                    step={0.1}
+                    onValueChange={handleSeek}
+                    className="w-full cursor-pointer"
+                  />
+                  <div className="flex justify-between items-center text-[11px] font-mono text-muted-foreground font-bold">
+                    <span>{formatAudioTime(currentTime)}</span>
+                    <span>{formatAudioTime(duration)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <audio ref={audioRef} src={audioUrl} className="hidden" />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
       </div>
 
       {/* ── Voice Setup Modal ── */}
       <Dialog open={showSetup} onOpenChange={setShowSetup}>
-        <DialogContent className="sm:max-w-xl bg-card border-border shadow-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-semibold">Select Main Narrator</DialogTitle>
-            <DialogDescription className="text-sm text-muted-foreground">
-              Choose the foundational voice for your documentary channel. Preview each style first.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="sm:max-w-2xl bg-card border-border shadow-2xl p-0 overflow-hidden rounded-[2rem]">
+          <div className="p-8 pb-4">
+            <DialogHeader>
+              <DialogTitle className="text-3xl font-serif italic tracking-tight text-foreground">Select Main Narrator</DialogTitle>
+              <DialogDescription className="text-base text-muted-foreground mt-2">
+                Choose the foundational voice for your documentary channel. Preview each style carefully.
+              </DialogDescription>
+            </DialogHeader>
+          </div>
 
-          <div className="flex flex-col gap-2 mt-1">
+          <div className="flex flex-col gap-3 p-8 pt-2 max-h-[60vh] overflow-y-auto">
             {MAIN_VOICES.map(v => (
               <div
                 key={v.id}
-                className="flex items-center justify-between p-4 rounded-2xl border border-border hover:border-primary/30 hover:bg-primary/5 transition-all duration-200 group"
+                className="flex items-center justify-between p-5 rounded-[1.5rem] border-2 border-transparent bg-surface hover:border-primary/30 hover:bg-primary/5 transition-all duration-300 group"
               >
-                <div className="flex flex-col gap-1 flex-1 min-w-0 pr-4">
-                  <span className="font-semibold text-sm">{v.name}</span>
-                  <span className="text-xs text-muted-foreground leading-relaxed">{v.desc}</span>
-                </div>
-                <div className="flex items-center gap-2.5 shrink-0">
+                <div className="flex items-center gap-4 flex-1 min-w-0 pr-4">
                   <button
                     data-testid={`preview-main-${v.id}`}
                     onClick={e => handlePreview(v.id, e)}
                     title="Preview voice"
-                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-all ${
+                    className={`shrink-0 w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 ${
                       previewingVoice === v.id
-                        ? "bg-primary text-primary-foreground shadow-[0_0_12px_hsl(var(--primary)/0.4)]"
-                        : "bg-secondary text-muted-foreground hover:bg-primary/10 hover:text-primary border border-border"
+                        ? "bg-primary text-primary-foreground shadow-[0_0_20px_hsl(var(--primary)/0.4)] scale-110"
+                        : "bg-background text-foreground hover:bg-primary hover:text-primary-foreground border border-border hover:border-primary shadow-sm"
                     }`}
                   >
-                    {previewingVoice === v.id ? <SquareSquare className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                    {previewingVoice === v.id ? <WaveformBars /> : <Play className="w-5 h-5 ml-1" />}
                   </button>
-                  <button
-                    data-testid={`select-main-${v.id}`}
-                    onClick={() => handleMainVoiceSelect(v.id)}
-                    className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-all shadow-[0_2px_12px_hsl(var(--primary)/0.25)]"
-                  >
-                    Select
-                  </button>
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-serif italic text-2xl font-bold text-foreground">{v.name}</span>
+                      <span className="text-[10px] font-mono font-bold bg-background text-muted-foreground px-2 py-0.5 rounded-md border border-border">
+                        {getBadgeLabel(v.id)}
+                      </span>
+                    </div>
+                    <span className="text-sm text-muted-foreground leading-relaxed">{v.desc}</span>
+                  </div>
                 </div>
+                <button
+                  data-testid={`select-main-${v.id}`}
+                  onClick={() => handleMainVoiceSelect(v.id)}
+                  className="px-8 py-3 rounded-full bg-foreground text-background text-sm font-bold hover:bg-primary hover:text-primary-foreground transition-all duration-300 shadow-sm whitespace-nowrap"
+                >
+                  Select
+                </button>
               </div>
             ))}
           </div>

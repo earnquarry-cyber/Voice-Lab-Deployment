@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@300;400;500;600;700&family=Space+Mono&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
@@ -36,8 +36,8 @@
   --color-surface: hsl(var(--surface));
   --color-surface-border: hsl(var(--surface-border));
 
-  --font-sans: 'Inter', sans-serif;
-  --font-serif: Georgia, serif;
+  --font-sans: 'Outfit', sans-serif;
+  --font-serif: 'Instrument Serif', serif;
   --font-mono: 'Space Mono', monospace;
 
   --radius-sm: calc(var(--radius) - 4px);
@@ -46,78 +46,74 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* ── Light theme (default) ── */
 :root {
-  --background: 240 20% 97%;
-  --foreground: 240 15% 10%;
+  --background: 0 0% 100%;
+  --foreground: 240 10% 10%;
 
-  --border: 240 10% 88%;
+  --border: 240 5% 90%;
 
   --card: 0 0% 100%;
-  --card-foreground: 240 15% 10%;
+  --card-foreground: 240 10% 10%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 240 15% 10%;
+  --popover-foreground: 240 10% 10%;
 
-  /* Violet primary */
-  --primary: 258 90% 60%;
+  --primary: 260 85% 65%;
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 240 10% 93%;
-  --secondary-foreground: 240 15% 20%;
+  --secondary: 240 5% 96%;
+  --secondary-foreground: 240 10% 20%;
 
-  --muted: 240 10% 93%;
-  --muted-foreground: 240 8% 46%;
+  --muted: 240 5% 96%;
+  --muted-foreground: 240 5% 45%;
 
-  --accent: 258 90% 60%;
+  --accent: 260 85% 65%;
   --accent-foreground: 0 0% 100%;
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 240 10% 92%;
-  --ring: 258 90% 60%;
+  --input: 240 5% 92%;
+  --ring: 260 85% 65%;
 
-  /* Surface = slightly elevated card layer */
-  --surface: 240 15% 94%;
-  --surface-border: 240 10% 86%;
+  --surface: 0 0% 98%;
+  --surface-border: 240 5% 90%;
 
-  --radius: 0.75rem;
+  --radius: 1rem;
 }
 
-/* ── Dark theme ── */
 .dark {
-  --background: 240 20% 5%;
-  --foreground: 240 5% 96%;
+  --background: 240 10% 4%;
+  --foreground: 0 0% 98%;
 
-  --border: 240 10% 15%;
+  --border: 240 5% 15%;
 
-  --card: 240 15% 8%;
-  --card-foreground: 240 5% 96%;
+  --card: 240 10% 6%;
+  --card-foreground: 0 0% 98%;
 
-  --popover: 240 15% 8%;
-  --popover-foreground: 240 5% 96%;
+  --popover: 240 10% 6%;
+  --popover-foreground: 0 0% 98%;
 
-  --primary: 258 90% 66%;
+  --primary: 260 85% 70%;
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 240 10% 14%;
-  --secondary-foreground: 240 5% 96%;
+  --secondary: 240 5% 12%;
+  --secondary-foreground: 0 0% 98%;
 
-  --muted: 240 10% 14%;
-  --muted-foreground: 240 5% 55%;
+  --muted: 240 5% 12%;
+  --muted-foreground: 240 5% 60%;
 
-  --accent: 258 90% 66%;
+  --accent: 260 85% 70%;
   --accent-foreground: 0 0% 100%;
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 240 10% 15%;
-  --ring: 258 90% 66%;
+  --input: 240 5% 15%;
+  --ring: 260 85% 70%;
 
-  --surface: 240 15% 10%;
-  --surface-border: 240 10% 16%;
+  --surface: 240 10% 8%;
+  --surface-border: 240 5% 15%;
 }
 
 html {
@@ -131,7 +127,7 @@ html.dark {
   * { @apply border-border; }
   body {
     @apply font-sans antialiased bg-background text-foreground selection:bg-primary/20 selection:text-primary;
-    transition: background-color 0.25s ease, color 0.25s ease;
+    transition: background-color 0.4s ease, color 0.4s ease;
   }
 }
 
@@ -147,4 +143,40 @@ html.dark {
 @keyframes waveBar {
   0%, 100% { transform: scaleY(0.35); opacity: 0.5; }
   50%       { transform: scaleY(1);    opacity: 1;   }
+}
+
+@keyframes grain {
+  0%, 100% { transform: translate(0, 0); }
+  10% { transform: translate(-5%, -10%); }
+  20% { transform: translate(-15%, 5%); }
+  30% { transform: translate(7%, -25%); }
+  40% { transform: translate(-5%, 25%); }
+  50% { transform: translate(-15%, 10%); }
+  60% { transform: translate(15%, 0%); }
+  70% { transform: translate(0%, 15%); }
+  80% { transform: translate(3%, 35%); }
+  90% { transform: translate(-10%, 10%); }
+}
+
+.bg-grain {
+  position: fixed;
+  inset: -150%;
+  width: 400%;
+  height: 400%;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  opacity: 0.025;
+  pointer-events: none;
+  animation: grain 8s steps(10) infinite;
+  z-index: 0;
+}
+.dark .bg-grain {
+  opacity: 0.04;
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.animate-shimmer {
+  animation: shimmer 2s infinite;
 }
