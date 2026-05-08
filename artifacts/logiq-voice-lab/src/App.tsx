@@ -377,9 +377,7 @@ function LogiqStudio() {
       {/* ── Header ── */}
       <header className="h-12 md:h-14 border-b border-border flex items-center justify-between px-4 shrink-0 bg-background/80 backdrop-blur-md z-20">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
-            <Mic2 className="w-4 h-4 text-primary" />
-          </div>
+          <img src="/favicon.svg" alt="LogiQ Voice Lab" className="w-8 h-8 rounded-lg shadow-sm" />
           <div className="flex items-center gap-2.5">
             <span className="text-sm font-bold text-foreground tracking-tight">LogiQ Voice Lab</span>
             <span className="hidden sm:inline text-[10px] font-mono font-semibold text-muted-foreground/60 uppercase tracking-widest border border-border rounded px-1.5 py-0.5">Narration Studio</span>
