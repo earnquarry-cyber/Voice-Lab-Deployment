@@ -3,9 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
-  Mic2, Play, Download, Volume2, SquareSquare,
-  RefreshCw, AudioLines, Sparkles, CheckCircle2, Sun, Moon,
-  Pause, Clock, FileText, Activity
+  Mic2, Play, Download, SquareSquare, ChevronRight,
+  Sparkles, CheckCircle2, Sun, Moon,
+  Pause, Clock, AudioLines, Activity, Settings, X
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { format } from "date-fns";
@@ -15,16 +15,16 @@ import { Slider } from "@/components/ui/slider";
 const queryClient = new QueryClient();
 
 const MAIN_VOICES = [
-  { id: "en-GB-RyanNeural",       name: "Ryan",        desc: "British English — The quintessential documentary narrator. Authoritative, cinematic, and precise." },
-  { id: "en-US-ChristopherNeural", name: "Christopher", desc: "US English — Deep, commanding presence. Built for serious historical storytelling." },
-  { id: "en-IE-ConnorNeural",     name: "Connor",      desc: "Irish English — Warm epic gravitas. Exceptional for ancient and medieval history content." },
+  { id: "en-GB-RyanNeural",        name: "Ryan",        desc: "British English — Authoritative, cinematic, and precise." },
+  { id: "en-US-ChristopherNeural", name: "Christopher", desc: "US English — Deep, commanding presence." },
+  { id: "en-IE-ConnorNeural",      name: "Connor",      desc: "Irish English — Warm epic gravitas." },
 ];
 
 const LAB_VOICES = [
-  { id: "en-GB-ThomasNeural", name: "Thomas",  desc: "British English — Refined and measured. Strong for political and military history." },
-  { id: "en-US-GuyNeural",    name: "Guy",     desc: "US English — Classic American documentary narrator. Clean and authoritative." },
-  { id: "en-AU-WilliamNeural", name: "William", desc: "Australian English — Bold and unhurried. Works well for epic and world history." },
-  { id: "en-US-EricNeural",   name: "Eric",    desc: "US English — Confident and engaging. Great for modern and contemporary history." },
+  { id: "en-GB-ThomasNeural",  name: "Thomas",  desc: "British English — Refined and measured." },
+  { id: "en-US-GuyNeural",     name: "Guy",     desc: "US English — Classic documentary narrator." },
+  { id: "en-AU-WilliamNeural", name: "William", desc: "Australian English — Bold and unhurried." },
+  { id: "en-US-EricNeural",    name: "Eric",    desc: "US English — Confident and engaging." },
 ];
 
 type Mode = "main" | "lab";
@@ -50,13 +50,13 @@ function getBadgeLabel(id: string): string {
   return parts.length >= 2 ? `${parts[0].toUpperCase()}-${parts[1].toUpperCase()}` : "VOICE";
 }
 
-function WaveformBars() {
+function WaveformBars({ color = "bg-primary-foreground" }: { color?: string }) {
   return (
-    <div className="flex items-end gap-[3px] h-6" aria-hidden="true">
-      {[0.6, 1, 0.7, 0.9, 0.5, 1, 0.65, 0.85, 0.55, 0.95, 0.7, 1].map((scale, i) => (
+    <div className="flex items-end gap-[3px] h-5" aria-hidden="true">
+      {[0.6, 1, 0.7, 0.9, 0.5, 1, 0.65, 0.85, 0.55, 0.95].map((scale, i) => (
         <div
           key={i}
-          className="w-[3px] bg-primary-foreground rounded-full animate-[waveBar_1.2s_ease-in-out_infinite]"
+          className={`w-[3px] ${color} rounded-full animate-[waveBar_1.2s_ease-in-out_infinite]`}
           style={{ height: `${scale * 100}%`, animationDelay: `${i * 0.08}s` }}
         />
       ))}
@@ -75,48 +75,41 @@ function useElapsedTimer(active: boolean) {
   return elapsed;
 }
 
-/* ── Theme toggle hook ── */
 function useTheme() {
   const [dark, setDark] = useState<boolean>(() => {
     const stored = localStorage.getItem("logiq.theme");
     if (stored) return stored === "dark";
     return window.matchMedia("(prefers-color-scheme: dark)").matches;
   });
-
   useEffect(() => {
     const html = document.documentElement;
-    if (dark) {
-      html.classList.add("dark");
-    } else {
-      html.classList.remove("dark");
-    }
+    dark ? html.classList.add("dark") : html.classList.remove("dark");
     localStorage.setItem("logiq.theme", dark ? "dark" : "light");
   }, [dark]);
-
   return { dark, toggle: () => setDark(d => !d) };
 }
 
 function LogiqStudio() {
   const { dark, toggle: toggleTheme } = useTheme();
 
-  const [mode, setMode]     = useState<Mode>(() => (localStorage.getItem("logiq.lastMode") as Mode) || "main");
-  const [mainVoice, setMainVoice] = useState<string | null>(() => localStorage.getItem("logiq.mainVoice"));
-  const [labVoice, setLabVoice]   = useState<string>("en-GB-ThomasNeural");
-  const [script, setScript]       = useState("");
+  const [mode, setMode]               = useState<Mode>(() => (localStorage.getItem("logiq.lastMode") as Mode) || "main");
+  const [mainVoice, setMainVoice]     = useState<string | null>(() => localStorage.getItem("logiq.mainVoice"));
+  const [labVoice, setLabVoice]       = useState<string>("en-GB-ThomasNeural");
+  const [script, setScript]           = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
-  const [audioUrl, setAudioUrl]   = useState<string | null>(null);
+  const [audioUrl, setAudioUrl]       = useState<string | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
-  const [showSetup, setShowSetup] = useState(!localStorage.getItem("logiq.mainVoice"));
+  const [showSetup, setShowSetup]     = useState(!localStorage.getItem("logiq.mainVoice"));
   const [previewingVoice, setPreviewingVoice] = useState<string | null>(null);
+  const [showMobilePanel, setShowMobilePanel] = useState(false);
 
-  const previewAudioRef        = useRef<HTMLAudioElement | null>(null);
+  const previewAudioRef         = useRef<HTMLAudioElement | null>(null);
   const generateAbortController = useRef<AbortController | null>(null);
-  const audioRef               = useRef<HTMLAudioElement | null>(null);
+  const audioRef                = useRef<HTMLAudioElement | null>(null);
 
-  // Audio player state
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [isPlaying, setIsPlaying]   = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration]     = useState(0);
 
   const elapsed = useElapsedTimer(isGenerating);
 
@@ -125,38 +118,30 @@ function LogiqStudio() {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-
-    const onTimeUpdate = () => setCurrentTime(audio.currentTime);
-    const onDurationChange = () => setDuration(audio.duration);
+    const onTime = () => setCurrentTime(audio.currentTime);
+    const onDur  = () => setDuration(audio.duration);
     const onPlay = () => setIsPlaying(true);
     const onPause = () => setIsPlaying(false);
-    const onEnded = () => setIsPlaying(false);
-
-    audio.addEventListener("timeupdate", onTimeUpdate);
-    audio.addEventListener("durationchange", onDurationChange);
-    audio.addEventListener("loadedmetadata", onDurationChange);
+    const onEnd  = () => setIsPlaying(false);
+    audio.addEventListener("timeupdate", onTime);
+    audio.addEventListener("durationchange", onDur);
+    audio.addEventListener("loadedmetadata", onDur);
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
-    audio.addEventListener("ended", onEnded);
-
+    audio.addEventListener("ended", onEnd);
     return () => {
-      audio.removeEventListener("timeupdate", onTimeUpdate);
-      audio.removeEventListener("durationchange", onDurationChange);
-      audio.removeEventListener("loadedmetadata", onDurationChange);
+      audio.removeEventListener("timeupdate", onTime);
+      audio.removeEventListener("durationchange", onDur);
+      audio.removeEventListener("loadedmetadata", onDur);
       audio.removeEventListener("play", onPlay);
       audio.removeEventListener("pause", onPause);
-      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("ended", onEnd);
     };
   }, [audioUrl]);
 
   const togglePlayPause = () => {
-    if (audioRef.current) {
-      if (isPlaying) {
-        audioRef.current.pause();
-      } else {
-        audioRef.current.play();
-      }
-    }
+    if (!audioRef.current) return;
+    isPlaying ? audioRef.current.pause() : audioRef.current.play();
   };
 
   const handleSeek = (values: number[]) => {
@@ -170,7 +155,6 @@ function LogiqStudio() {
     const t = script.trim();
     return t ? t.split(/\s+/).filter(w => w.length > 0).length : 0;
   }, [script]);
-
   const charCount = script.length;
   const readTime  = formatReadTime(wordCount);
 
@@ -204,9 +188,7 @@ function LogiqStudio() {
       audio.onended = () => setPreviewingVoice(null);
       audio.onerror = () => setPreviewingVoice(null);
       await audio.play();
-    } catch {
-      setPreviewingVoice(null);
-    }
+    } catch { setPreviewingVoice(null); }
   }, [previewingVoice]);
 
   const handleGenerate = useCallback(async () => {
@@ -214,7 +196,6 @@ function LogiqStudio() {
     if (!trimmed) return;
     const activeVoice = mode === "main" ? mainVoice : labVoice;
     if (!activeVoice) return;
-
     generateAbortController.current?.abort();
     generateAbortController.current = new AbortController();
     setIsGenerating(true);
@@ -222,7 +203,6 @@ function LogiqStudio() {
     setGenerationError(null);
     setCurrentTime(0);
     setDuration(0);
-
     try {
       const res = await fetch("/api/tts", {
         method: "POST",
@@ -238,403 +218,449 @@ function LogiqStudio() {
       setAudioUrl(url);
       setTimeout(() => audioRef.current?.play().catch(() => {}), 100);
     } catch (err: any) {
-      if (err.name !== "AbortError") {
+      if (err.name !== "AbortError")
         setGenerationError(err.message || "Generation failed. Please try again.");
-      }
     } finally {
       setIsGenerating(false);
       generateAbortController.current = null;
     }
   }, [script, mode, mainVoice, labVoice]);
 
-  const activeVoiceName = mode === "main"
-    ? MAIN_VOICES.find(v => v.id === mainVoice)?.name
-    : LAB_VOICES.find(v => v.id === labVoice)?.name;
+  const activeVoiceObj = mode === "main"
+    ? MAIN_VOICES.find(v => v.id === mainVoice)
+    : LAB_VOICES.find(v => v.id === labVoice);
+
+  const canGenerate = !isGenerating && script.trim().length > 0 && (mode === "lab" || !!mainVoice);
+
+  /* ── Settings Panel content (shared between desktop sidebar + mobile sheet) ── */
+  const SettingsPanel = ({ onClose }: { onClose?: () => void }) => (
+    <div className="flex flex-col h-full">
+      {/* Panel Header */}
+      <div className="flex items-center justify-between px-5 py-3 border-b border-border shrink-0">
+        <div className="flex gap-1">
+          <button
+            data-testid="tab-main"
+            onClick={() => setMode("main")}
+            className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              mode === "main"
+                ? "bg-secondary text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Main Voice
+          </button>
+          <button
+            data-testid="tab-lab"
+            onClick={() => setMode("lab")}
+            className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              mode === "lab"
+                ? "bg-secondary text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Voice Lab
+          </button>
+        </div>
+        {onClose && (
+          <button onClick={onClose} className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors">
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Panel Body */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-5">
+
+        {/* Voice section label */}
+        <div>
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-widest mb-2">
+            {mode === "main" ? "Narrator" : "Lab Voice"}
+          </p>
+
+          {/* Main voice: locked display */}
+          {mode === "main" && mainVoice && (
+            <button
+              data-testid="change-voice-btn"
+              onClick={() => setShowSetup(true)}
+              className="w-full flex items-center gap-3 px-3 py-3 rounded-xl border border-border hover:border-primary/40 bg-card hover:bg-secondary/40 transition-all text-left group"
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0 shadow-[0_0_8px_hsl(var(--primary)/0.6)]" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-foreground truncate">{MAIN_VOICES.find(v => v.id === mainVoice)?.name}</p>
+                <p className="text-xs text-muted-foreground truncate">{MAIN_VOICES.find(v => v.id === mainVoice)?.desc}</p>
+              </div>
+              <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors shrink-0" />
+            </button>
+          )}
+
+          {/* Main voice: not set */}
+          {mode === "main" && !mainVoice && (
+            <button
+              onClick={() => setShowSetup(true)}
+              className="w-full flex items-center gap-3 px-3 py-3 rounded-xl border border-dashed border-border hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all text-sm"
+            >
+              <Mic2 className="w-4 h-4 shrink-0" />
+              <span>Choose your narrator voice</span>
+              <ChevronRight className="w-4 h-4 ml-auto shrink-0" />
+            </button>
+          )}
+
+          {/* Lab voices list */}
+          {mode === "lab" && (
+            <div className="flex flex-col gap-2">
+              {LAB_VOICES.map((v, i) => (
+                <motion.div
+                  key={v.id}
+                  initial={{ opacity: 0, x: 8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.04 }}
+                  data-testid={`voice-card-${v.id}`}
+                  onClick={() => setLabVoice(v.id)}
+                  className={`relative flex items-center gap-3 px-3 py-3 rounded-xl border cursor-pointer transition-all ${
+                    labVoice === v.id
+                      ? "bg-primary/5 border-primary/40 shadow-sm"
+                      : "border-border hover:border-border/80 hover:bg-secondary/40 bg-card"
+                  }`}
+                >
+                  <div className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
+                    labVoice === v.id ? "bg-primary" : "bg-muted-foreground/30"
+                  }`} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className={`text-sm font-semibold ${labVoice === v.id ? "text-primary" : "text-foreground"}`}>{v.name}</span>
+                      <span className="text-[9px] font-mono font-bold bg-secondary text-muted-foreground px-1.5 py-0.5 rounded">{getBadgeLabel(v.id)}</span>
+                      {labVoice === v.id && <CheckCircle2 className="w-3.5 h-3.5 text-primary ml-auto" />}
+                    </div>
+                    <p className="text-xs text-muted-foreground truncate mt-0.5">{v.desc}</p>
+                  </div>
+                  <button
+                    data-testid={`preview-lab-${v.id}`}
+                    onClick={e => handlePreview(v.id, e)}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                      previewingVoice === v.id
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-secondary text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                    }`}
+                  >
+                    {previewingVoice === v.id
+                      ? <SquareSquare className="w-3.5 h-3.5" />
+                      : <Play className="w-3.5 h-3.5 ml-0.5" />
+                    }
+                  </button>
+                </motion.div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Generation info */}
+        {activeVoiceObj && (
+          <div className="rounded-xl bg-secondary/60 border border-border px-4 py-3">
+            <p className="text-[10px] font-mono font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Active Voice</p>
+            <p className="text-sm font-semibold text-foreground">{activeVoiceObj.name}</p>
+            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{activeVoiceObj.desc}</p>
+            <div className="flex items-center gap-1.5 mt-2">
+              <span className="text-[10px] font-mono bg-background border border-border text-muted-foreground px-2 py-0.5 rounded">{getBadgeLabel(activeVoiceObj.id)}</span>
+              <span className="text-[10px] font-mono bg-background border border-border text-muted-foreground px-2 py-0.5 rounded">MP3</span>
+              <span className="text-[10px] font-mono bg-background border border-border text-muted-foreground px-2 py-0.5 rounded">Neural</span>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col items-center pt-10 pb-32 px-4 sm:px-6 relative overflow-hidden selection:bg-primary/20 selection:text-primary">
-      <div className="bg-grain" />
+    <div className="flex flex-col bg-background text-foreground" style={{ height: "100dvh" }}>
 
-      {/* Background glow — visible in dark mode only */}
-      <div className="dark:block hidden absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-[#8B5CF6] blur-[150px] rounded-full pointer-events-none opacity-[0.04]" />
-      <div className="dark:block hidden absolute bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-[#6D28D9] blur-[150px] rounded-full pointer-events-none opacity-[0.04]" />
-
-      <div className="w-full max-w-4xl flex flex-col gap-10 relative z-10">
-
-        {/* ── Header ── */}
-        <header className="flex items-center justify-between">
-          <div className="flex items-center gap-4 group cursor-default">
-            <div className="w-12 h-12 rounded-2xl bg-card border border-border flex items-center justify-center shadow-sm relative overflow-hidden group-hover:shadow-md transition-all">
-              <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent" />
-              <Mic2 className="w-6 h-6 text-primary relative z-10 group-hover:scale-110 transition-transform duration-500" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-foreground font-serif italic">LogiQ Voice Lab</h1>
-              <p className="text-[11px] font-mono text-muted-foreground mt-0.5 uppercase tracking-widest">Narration Studio</p>
-            </div>
+      {/* ── Header ── */}
+      <header className="h-12 md:h-14 border-b border-border flex items-center justify-between px-4 shrink-0 bg-background/80 backdrop-blur-md z-20">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
+            <Mic2 className="w-4 h-4 text-primary" />
           </div>
-
-          {/* Theme toggle */}
-          <button
-            onClick={toggleTheme}
-            aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-            className="relative w-14 h-8 rounded-full border border-border bg-card hover:bg-secondary transition-colors text-muted-foreground hover:text-foreground shadow-sm flex items-center px-1"
-          >
-            <motion.div
-              initial={false}
-              animate={{
-                x: dark ? 24 : 0,
-                rotate: dark ? 360 : 0
-              }}
-              transition={{ type: "spring", stiffness: 300, damping: 25 }}
-              className="w-6 h-6 rounded-full bg-background border border-border shadow-sm flex items-center justify-center"
-            >
-              {dark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-            </motion.div>
-          </button>
-        </header>
-
-        {/* ── Main Work Area ── */}
-        <div className="bg-card/50 backdrop-blur-xl border border-border rounded-[2rem] p-6 sm:p-10 shadow-sm flex flex-col gap-10 relative overflow-hidden">
-
-          {/* Mode Tabs */}
-          <div className="flex bg-surface p-1.5 rounded-2xl w-fit border border-[hsl(var(--surface-border))] gap-1 relative z-10 shadow-sm">
-            {(["main", "lab"] as Mode[]).map(m => (
-              <button
-                key={m}
-                data-testid={`tab-${m}`}
-                onClick={() => setMode(m)}
-                className={`relative px-8 py-2.5 text-sm font-semibold rounded-xl transition-all duration-300 ${
-                  mode === m ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {mode === m && (
-                  <motion.div
-                    layoutId="activeTab"
-                    className="absolute inset-0 bg-card rounded-xl border border-border shadow-sm"
-                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                  />
-                )}
-                <span className="relative z-10 tracking-wide">{m === "main" ? "Main Voice" : "Voice Lab"}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Voice Panel */}
-          <div className="relative min-h-[120px]">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={mode}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.3 }}
-                className="absolute inset-0"
-              >
-                {mode === "main" && mainVoice && (
-                  <div className="border border-border bg-card rounded-[1.5rem] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6 relative overflow-hidden group hover:border-primary/40 transition-colors shadow-sm">
-                    <div className="absolute top-0 left-0 w-[4px] h-full bg-gradient-to-b from-primary to-accent" />
-                    <div className="pl-6 flex flex-col gap-2 z-10">
-                      <span className="text-[10px] font-mono font-bold text-primary uppercase tracking-widest flex items-center gap-2">
-                        <motion.span
-                          animate={{ opacity: [1, 0.5, 1] }}
-                          transition={{ duration: 2, repeat: Infinity }}
-                          className="w-1.5 h-1.5 rounded-full bg-primary"
-                        />
-                        Locked Narrator
-                      </span>
-                      <h3 className="text-3xl font-serif italic text-foreground tracking-tight">{MAIN_VOICES.find(v => v.id === mainVoice)?.name}</h3>
-                      <p className="text-sm text-muted-foreground leading-relaxed max-w-lg">{MAIN_VOICES.find(v => v.id === mainVoice)?.desc}</p>
-                    </div>
-                    <button
-                      data-testid="change-voice-btn"
-                      onClick={() => setShowSetup(true)}
-                      className="shrink-0 text-sm font-semibold text-muted-foreground hover:text-foreground transition-all flex items-center justify-center gap-2.5 bg-secondary hover:bg-secondary/80 px-6 py-3 rounded-xl border border-border w-full sm:w-auto z-10"
-                    >
-                      <RefreshCw className="w-4 h-4" />
-                      Switch
-                    </button>
-                  </div>
-                )}
-
-                {mode === "main" && !mainVoice && (
-                  <button
-                    onClick={() => setShowSetup(true)}
-                    className="w-full h-full min-h-[140px] border border-dashed border-border rounded-[1.5rem] p-8 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all text-sm font-medium flex flex-col items-center justify-center gap-3 hover:bg-secondary/20"
-                  >
-                    <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
-                      <Mic2 className="w-5 h-5 opacity-50" />
-                    </div>
-                    <span>Click to choose your main narrator voice</span>
-                  </button>
-                )}
-
-                {mode === "lab" && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {LAB_VOICES.map((v, i) => (
-                      <motion.div
-                        key={v.id}
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.05, type: "spring", stiffness: 300, damping: 25 }}
-                        data-testid={`voice-card-${v.id}`}
-                        onClick={() => setLabVoice(v.id)}
-                        className={`relative p-5 rounded-2xl border transition-all duration-300 cursor-pointer group ${
-                          labVoice === v.id
-                            ? "bg-gradient-to-br from-primary/5 to-transparent border-primary/50 shadow-[0_0_0_1px_hsl(var(--primary)/0.3)]"
-                            : "bg-card border-border hover:border-primary/30 hover:shadow-sm"
-                        }`}
-                      >
-                        <div className="flex justify-between items-start mb-3">
-                          <div className="flex flex-col gap-1.5">
-                            <div className="flex items-center gap-2.5">
-                              <h3 className={`font-serif text-2xl italic tracking-tight ${labVoice === v.id ? "text-primary" : "text-foreground"}`}>
-                                {v.name}
-                              </h3>
-                              {labVoice === v.id && (
-                                <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}>
-                                  <CheckCircle2 className="w-4 h-4 text-primary" />
-                                </motion.div>
-                              )}
-                            </div>
-                            <span className="text-[10px] font-mono font-bold bg-secondary text-muted-foreground px-2 py-0.5 rounded-md w-fit">
-                              {getBadgeLabel(v.id)}
-                            </span>
-                          </div>
-                          <button
-                            data-testid={`preview-lab-${v.id}`}
-                            onClick={e => handlePreview(v.id, e)}
-                            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 group-hover:scale-105 ${
-                              previewingVoice === v.id
-                                ? "bg-primary text-primary-foreground shadow-[0_0_20px_hsl(var(--primary)/0.5)]"
-                                : "bg-secondary text-foreground hover:bg-primary hover:text-primary-foreground border border-border hover:border-primary"
-                            }`}
-                          >
-                            {previewingVoice === v.id ? <SquareSquare className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-                          </button>
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed mt-2">{v.desc}</p>
-                      </motion.div>
-                    ))}
-                  </div>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          {/* Script Area */}
-          <div className="flex flex-col gap-4 mt-4 sm:mt-0 relative z-10">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
-              <label className="text-xs font-mono font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-                <FileText className="w-3.5 h-3.5" />
-                Script Content
-              </label>
-              
-              <div className="flex items-center gap-3">
-                {wordCount > 0 && (
-                  <div className="flex gap-2">
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary border border-border text-xs font-mono font-medium" data-testid="word-count">
-                      <AudioLines className="w-3 h-3 text-muted-foreground" />
-                      <span>{wordCount.toLocaleString()}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary border border-border text-xs font-mono font-medium" data-testid="char-count">
-                      <Activity className="w-3 h-3 text-muted-foreground" />
-                      <span>{charCount.toLocaleString()}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-mono font-bold" data-testid="read-time">
-                      <Clock className="w-3 h-3" />
-                      <span>{readTime}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="relative group">
-              <textarea
-                data-testid="script-input"
-                value={script}
-                onChange={e => setScript(e.target.value)}
-                placeholder="Paste your historical narrative here..."
-                className="w-full min-h-[320px] bg-card border border-border rounded-[1.5rem] p-8 text-lg leading-relaxed resize-y focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all placeholder:text-muted-foreground/40 shadow-sm"
-                style={{ fieldSizing: "content" } as React.CSSProperties}
-              />
-              <div className="absolute inset-0 -z-10 rounded-[1.5rem] bg-primary/10 opacity-0 group-focus-within:opacity-100 blur-2xl transition-opacity duration-700 pointer-events-none" />
-            </div>
-          </div>
-
-          {/* Generate Button */}
-          <div className="flex flex-col gap-3 relative z-10 mt-2">
-            <motion.button
-              whileHover={!isGenerating && script.trim() && (mode === "lab" || mainVoice) ? { scale: 1.01 } : {}}
-              whileTap={!isGenerating && script.trim() && (mode === "lab" || mainVoice) ? { scale: 0.98 } : {}}
-              data-testid="generate-btn"
-              onClick={handleGenerate}
-              disabled={isGenerating || !script.trim() || (mode === "main" && !mainVoice)}
-              className="relative w-full h-16 rounded-2xl flex items-center justify-center gap-3 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed overflow-hidden group shadow-[0_8px_30px_hsl(var(--primary)/0.2)] hover:shadow-[0_8px_40px_hsl(var(--primary)/0.4)] disabled:shadow-none"
-            >
-              <div className="absolute inset-0 bg-gradient-to-r from-primary to-accent transition-opacity duration-300" />
-              
-              {!isGenerating && !(!script.trim() || (mode === "main" && !mainVoice)) && (
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:animate-shimmer" />
-              )}
-              
-              <div className="relative z-10 flex items-center gap-3 w-full px-8 text-primary-foreground font-semibold text-lg tracking-wide">
-                <AnimatePresence mode="popLayout">
-                  {isGenerating ? (
-                    <motion.div
-                      key="generating"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className="flex items-center w-full"
-                    >
-                      <WaveformBars />
-                      <span className="ml-4 font-serif italic text-xl">Synthesizing...</span>
-                      <span className="ml-auto font-mono bg-black/20 px-3 py-1 rounded-lg text-sm border border-white/10 tracking-widest">{elapsed}s</span>
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="idle"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className="flex items-center justify-center w-full gap-3"
-                    >
-                      <Sparkles className="w-5 h-5 fill-current opacity-80" />
-                      <span className="font-serif italic text-2xl mt-0.5">Generate Audio</span>
-                      {activeVoiceName && (
-                        <span className="ml-auto text-xs font-mono font-bold bg-black/15 px-3 py-1.5 rounded-lg border border-white/10 opacity-90 uppercase tracking-widest">
-                          {activeVoiceName}
-                        </span>
-                      )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </motion.button>
-
-            {generationError && (
-              <motion.p
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                className="text-sm text-destructive text-center px-4 bg-destructive/10 py-3 rounded-xl border border-destructive/20 font-medium"
-                data-testid="generation-error"
-              >
-                {generationError}
-              </motion.p>
-            )}
+          <div className="flex items-center gap-2.5">
+            <span className="text-sm font-bold text-foreground tracking-tight">LogiQ Voice Lab</span>
+            <span className="hidden sm:inline text-[10px] font-mono font-semibold text-muted-foreground/60 uppercase tracking-widest border border-border rounded px-1.5 py-0.5">Narration Studio</span>
           </div>
         </div>
 
-        {/* ── Audio Result Panel ── */}
-        <AnimatePresence>
-          {audioUrl && (
+        <div className="flex items-center gap-2">
+          {/* Mobile settings toggle */}
+          <button
+            onClick={() => setShowMobilePanel(true)}
+            className="md:hidden flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-sm font-medium text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span className="text-xs">{activeVoiceObj?.name ?? "Voice"}</span>
+          </button>
+
+          {/* Theme toggle */}
+          <button
+            data-testid="theme-toggle"
+            onClick={toggleTheme}
+            aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+            className="relative w-12 h-7 rounded-full border border-border bg-card hover:bg-secondary transition-colors flex items-center px-0.5"
+          >
             <motion.div
-              initial={{ scale: 0.95, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              transition={{ type: "spring", stiffness: 300, damping: 25 }}
-              data-testid="audio-player"
-              className="bg-card border-2 border-primary/20 p-6 rounded-[2rem] flex flex-col gap-6 shadow-[0_12px_40px_hsl(var(--primary)/0.15)] relative z-20"
+              initial={false}
+              animate={{ x: dark ? 20 : 0 }}
+              transition={{ type: "spring", stiffness: 400, damping: 28 }}
+              className="w-6 h-6 rounded-full bg-background border border-border shadow-sm flex items-center justify-center"
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="relative flex h-3 w-3">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
-                  </span>
-                  <span className="text-sm font-bold uppercase tracking-widest text-primary">Master Render Ready</span>
-                </div>
-                <div className="flex items-center gap-2">
+              {dark ? <Moon className="w-3 h-3 text-foreground" /> : <Sun className="w-3 h-3 text-foreground" />}
+            </motion.div>
+          </button>
+        </div>
+      </header>
+
+      {/* ── Body ── */}
+      <div className="flex flex-1 overflow-hidden">
+
+        {/* ── Left: Editor ── */}
+        <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+
+          {/* Textarea */}
+          <div className="flex-1 overflow-auto relative">
+            <textarea
+              data-testid="script-input"
+              value={script}
+              onChange={e => setScript(e.target.value)}
+              placeholder="Start typing or paste your historical narrative here..."
+              className="absolute inset-0 w-full h-full resize-none bg-transparent border-0 outline-none px-5 py-5 md:px-8 md:py-7 text-base md:text-lg leading-relaxed placeholder:text-muted-foreground/35 text-foreground font-sans"
+            />
+          </div>
+
+          {/* Audio player — slides in above bottom bar */}
+          <AnimatePresence>
+            {audioUrl && (
+              <motion.div
+                key="audio-panel"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.25, ease: "easeOut" }}
+                className="border-t border-border bg-card/60 backdrop-blur-sm overflow-hidden"
+                data-testid="audio-player"
+              >
+                <div className="px-4 md:px-6 py-3 flex items-center gap-3">
+                  {/* Play/Pause */}
+                  <button
+                    onClick={togglePlayPause}
+                    className="w-9 h-9 shrink-0 rounded-full bg-foreground text-background flex items-center justify-center hover:opacity-80 active:scale-95 transition-all shadow-sm"
+                  >
+                    {isPlaying
+                      ? <Pause className="w-3.5 h-3.5 fill-current" />
+                      : <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                    }
+                  </button>
+
+                  {/* Seek bar + times */}
+                  <div className="flex-1 flex flex-col gap-1 min-w-0">
+                    <Slider
+                      value={[currentTime]}
+                      max={duration || 100}
+                      step={0.1}
+                      onValueChange={handleSeek}
+                      className="w-full cursor-pointer"
+                    />
+                    <div className="flex justify-between text-[10px] font-mono text-muted-foreground">
+                      <span>{formatAudioTime(currentTime)}</span>
+                      <span>{formatAudioTime(duration)}</span>
+                    </div>
+                  </div>
+
+                  {/* Download */}
                   <a
                     href={audioUrl}
                     download={`logiq-voice-${format(new Date(), "yyyyMMdd-HHmm")}.mp3`}
                     data-testid="download-btn"
-                    className="flex items-center justify-center gap-2 bg-foreground text-background hover:bg-foreground/90 px-5 py-2.5 rounded-full text-sm font-bold transition-all shadow-sm group"
+                    className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-background hover:bg-secondary text-xs font-semibold text-foreground transition-all"
                   >
-                    <Download className="w-4 h-4 group-hover:-translate-y-0.5 transition-transform" />
-                    Download MP3
+                    <Download className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">MP3</span>
                   </a>
-                </div>
-              </div>
 
-              {/* Custom Player */}
-              <div className="flex items-center gap-4 bg-surface border border-surface-border p-4 rounded-2xl">
-                <button
-                  onClick={togglePlayPause}
-                  className="w-12 h-12 shrink-0 rounded-full bg-primary text-primary-foreground flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-md"
-                >
-                  {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current ml-1" />}
-                </button>
-                
-                <div className="flex-1 flex flex-col gap-2">
-                  <Slider
-                    value={[currentTime]}
-                    max={duration || 100}
-                    step={0.1}
-                    onValueChange={handleSeek}
-                    className="w-full cursor-pointer"
-                  />
-                  <div className="flex justify-between items-center text-[11px] font-mono text-muted-foreground font-bold">
-                    <span>{formatAudioTime(currentTime)}</span>
-                    <span>{formatAudioTime(duration)}</span>
-                  </div>
+                  <audio ref={audioRef} src={audioUrl} className="hidden" />
                 </div>
-              </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-              <audio ref={audioRef} src={audioUrl} className="hidden" />
-            </motion.div>
-          )}
-        </AnimatePresence>
+          {/* ── Bottom Bar ── */}
+          <div className="border-t border-border px-4 md:px-6 py-2.5 flex items-center gap-3 shrink-0 bg-background/80 backdrop-blur-sm">
+            {/* Stats */}
+            <div className="flex items-center gap-2 flex-1 min-w-0 overflow-hidden">
+              {wordCount > 0 ? (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    data-testid="word-count"
+                    className="flex items-center gap-1 text-[11px] font-mono text-muted-foreground"
+                  >
+                    <AudioLines className="w-3 h-3" />
+                    {wordCount.toLocaleString()} words
+                  </span>
+                  <span className="text-muted-foreground/40 text-xs">·</span>
+                  <span
+                    data-testid="char-count"
+                    className="flex items-center gap-1 text-[11px] font-mono text-muted-foreground"
+                  >
+                    <Activity className="w-3 h-3" />
+                    {charCount.toLocaleString()} chars
+                  </span>
+                  <span className="text-muted-foreground/40 text-xs hidden sm:inline">·</span>
+                  <span
+                    data-testid="read-time"
+                    className="hidden sm:flex items-center gap-1 text-[11px] font-mono font-semibold text-primary"
+                  >
+                    <Clock className="w-3 h-3" />
+                    {readTime}
+                  </span>
+                </div>
+              ) : (
+                <span className="text-[11px] font-mono text-muted-foreground/50">
+                  {charCount} / 5,000 characters
+                </span>
+              )}
+            </div>
+
+            {/* Generate button */}
+            <motion.button
+              data-testid="generate-btn"
+              onClick={handleGenerate}
+              disabled={!canGenerate}
+              whileHover={canGenerate ? { scale: 1.02 } : {}}
+              whileTap={canGenerate ? { scale: 0.97 } : {}}
+              className={`shrink-0 flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm ${
+                canGenerate
+                  ? "bg-foreground text-background hover:opacity-90"
+                  : "bg-secondary text-muted-foreground cursor-not-allowed"
+              } ${isGenerating ? "min-w-[160px] justify-center" : ""}`}
+            >
+              <AnimatePresence mode="popLayout" initial={false}>
+                {isGenerating ? (
+                  <motion.div
+                    key="gen"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="flex items-center gap-2"
+                  >
+                    <WaveformBars color={dark ? "bg-background" : "bg-foreground"} />
+                    <span>{elapsed}s</span>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="idle"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="flex items-center gap-2"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Generate speech</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.button>
+          </div>
+
+          {/* Error */}
+          <AnimatePresence>
+            {generationError && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="px-4 py-2.5 bg-destructive/10 border-t border-destructive/20"
+              >
+                <p data-testid="generation-error" className="text-xs text-destructive font-medium">{generationError}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* ── Right: Settings Panel (desktop only) ── */}
+        <div className="hidden md:flex w-72 lg:w-80 border-l border-border flex-col overflow-hidden bg-card/30 shrink-0">
+          <SettingsPanel />
+        </div>
 
       </div>
 
+      {/* ── Mobile Settings Sheet ── */}
+      <AnimatePresence>
+        {showMobilePanel && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-background/60 backdrop-blur-sm z-30 md:hidden"
+              onClick={() => setShowMobilePanel(false)}
+            />
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-card border-t border-border rounded-t-2xl"
+              style={{ maxHeight: "75dvh" }}
+            >
+              <div className="w-10 h-1 bg-border rounded-full mx-auto mt-3 mb-1" />
+              <div className="h-[calc(75dvh-2rem)] overflow-hidden">
+                <SettingsPanel onClose={() => setShowMobilePanel(false)} />
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
       {/* ── Voice Setup Modal ── */}
       <Dialog open={showSetup} onOpenChange={setShowSetup}>
-        <DialogContent className="sm:max-w-2xl bg-card border-border shadow-2xl p-0 overflow-hidden rounded-[2rem]">
-          <div className="p-8 pb-4">
+        <DialogContent className="sm:max-w-lg bg-card border-border p-0 overflow-hidden rounded-2xl">
+          <div className="px-6 pt-6 pb-3">
             <DialogHeader>
-              <DialogTitle className="text-3xl font-serif italic tracking-tight text-foreground">Select Main Narrator</DialogTitle>
-              <DialogDescription className="text-base text-muted-foreground mt-2">
-                Choose the foundational voice for your documentary channel. Preview each style carefully.
+              <DialogTitle className="text-xl font-bold text-foreground">Select Main Narrator</DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground mt-1">
+                Choose the foundational voice for your documentary channel.
               </DialogDescription>
             </DialogHeader>
           </div>
 
-          <div className="flex flex-col gap-3 p-8 pt-2 max-h-[60vh] overflow-y-auto">
+          <div className="flex flex-col gap-1.5 px-4 pb-5 max-h-[60vh] overflow-y-auto">
             {MAIN_VOICES.map(v => (
               <div
                 key={v.id}
-                className="flex items-center justify-between p-5 rounded-[1.5rem] border-2 border-transparent bg-surface hover:border-primary/30 hover:bg-primary/5 transition-all duration-300 group"
+                className="flex items-center gap-3 p-3 rounded-xl hover:bg-secondary/60 transition-colors group"
               >
-                <div className="flex items-center gap-4 flex-1 min-w-0 pr-4">
-                  <button
-                    data-testid={`preview-main-${v.id}`}
-                    onClick={e => handlePreview(v.id, e)}
-                    title="Preview voice"
-                    className={`shrink-0 w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 ${
-                      previewingVoice === v.id
-                        ? "bg-primary text-primary-foreground shadow-[0_0_20px_hsl(var(--primary)/0.4)] scale-110"
-                        : "bg-background text-foreground hover:bg-primary hover:text-primary-foreground border border-border hover:border-primary shadow-sm"
-                    }`}
-                  >
-                    {previewingVoice === v.id ? <WaveformBars /> : <Play className="w-5 h-5 ml-1" />}
-                  </button>
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-serif italic text-2xl font-bold text-foreground">{v.name}</span>
-                      <span className="text-[10px] font-mono font-bold bg-background text-muted-foreground px-2 py-0.5 rounded-md border border-border">
-                        {getBadgeLabel(v.id)}
-                      </span>
-                    </div>
-                    <span className="text-sm text-muted-foreground leading-relaxed">{v.desc}</span>
+                <button
+                  data-testid={`preview-main-${v.id}`}
+                  onClick={e => handlePreview(v.id, e)}
+                  className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all border ${
+                    previewingVoice === v.id
+                      ? "bg-primary text-primary-foreground border-primary shadow-md"
+                      : "bg-background border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                  }`}
+                >
+                  {previewingVoice === v.id
+                    ? <SquareSquare className="w-3.5 h-3.5" />
+                    : <Play className="w-3.5 h-3.5 ml-0.5" />
+                  }
+                </button>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-foreground">{v.name}</span>
+                    <span className="text-[9px] font-mono font-bold bg-secondary text-muted-foreground px-1.5 py-0.5 rounded border border-border">
+                      {getBadgeLabel(v.id)}
+                    </span>
                   </div>
+                  <p className="text-xs text-muted-foreground mt-0.5 truncate">{v.desc}</p>
                 </div>
                 <button
                   data-testid={`select-main-${v.id}`}
                   onClick={() => handleMainVoiceSelect(v.id)}
-                  className="px-8 py-3 rounded-full bg-foreground text-background text-sm font-bold hover:bg-primary hover:text-primary-foreground transition-all duration-300 shadow-sm whitespace-nowrap"
+                  className="shrink-0 px-4 py-2 rounded-lg bg-foreground text-background text-xs font-bold hover:opacity-85 transition-all"
                 >
                   Select
                 </button>
@@ -643,6 +669,8 @@ function LogiqStudio() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <Toaster />
     </div>
   );
 }
@@ -652,7 +680,6 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <LogiqStudio />
-        <Toaster />
       </TooltipProvider>
     </QueryClientProvider>
   );
